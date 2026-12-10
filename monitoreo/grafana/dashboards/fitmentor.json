@@ -1020,7 +1020,7 @@
       "type": "loki",
       "uid": "loki"
      },
-     "expr": "{app=\"fitmentor-api\"} |= \"alarma\" | json | line_format \"{{.msg}} · {{.alerta}} · {{.resumen}}\""
+     "expr": "{app=\"fitmentor-api\"} |~ \"(?i)alarma\" | json | line_format \"{{.msg}} · {{.alerta}} · {{.resumen}}\""
     }
    ],
    "options": {
