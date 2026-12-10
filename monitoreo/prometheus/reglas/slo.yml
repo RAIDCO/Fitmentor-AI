@@ -7,7 +7,7 @@ groups:
       - record: sli:disponibilidad:ratio_5m
         expr: |
           1 - (
-            sum(rate(http_requests_total{job="fitmentor-api",codigo=~"5.."}[5m]))
+            (sum(rate(http_requests_total{job="fitmentor-api",codigo=~"5.."}[5m])) or vector(0))
             / clamp_min(sum(rate(http_requests_total{job="fitmentor-api"}[5m])), 1e-9)
           )
       # SLI-2 Latencia: proporción de respuestas del asesor en menos de 300 ms.
@@ -21,7 +21,7 @@ groups:
       # SLI-3 Tasa de errores del servidor.
       - record: sli:tasa_errores:ratio_5m
         expr: |
-          sum(rate(http_requests_total{job="fitmentor-api",codigo=~"5.."}[5m]))
+          (sum(rate(http_requests_total{job="fitmentor-api",codigo=~"5.."}[5m])) or vector(0))
           / clamp_min(sum(rate(http_requests_total{job="fitmentor-api"}[5m])), 1e-9)
       # Consumo del presupuesto de errores (SLO 99.5 %): 1 = se consume al ritmo exacto permitido.
       - record: slo:tasa_consumo_presupuesto:5m

@@ -43,7 +43,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "avg_over_time(probe_success{servicio=\"api\"}[$__range])",
+     "expr": "avg(avg_over_time(probe_success{servicio=\"api\"}[$__range]))",
      "datasource": {
       "type": "prometheus",
       "uid": "prometheus"
@@ -1001,11 +1001,11 @@
   },
   {
    "id": 23,
-   "type": "traces",
-   "title": "Trazas recientes (Jaeger)",
+   "type": "logs",
+   "title": "Alarmas notificadas por Alertmanager",
    "datasource": {
-    "type": "jaeger",
-    "uid": "jaeger"
+    "type": "loki",
+    "uid": "loki"
    },
    "gridPos": {
     "x": 12,
@@ -1017,13 +1017,17 @@
     {
      "refId": "A",
      "datasource": {
-      "type": "jaeger",
-      "uid": "jaeger"
+      "type": "loki",
+      "uid": "loki"
      },
-     "queryType": "search",
-     "service": "fitmentor-api"
+     "expr": "{app=\"fitmentor-api\"} |= \"alarma\" | json | line_format \"{{.msg}} · {{.alerta}} · {{.resumen}}\""
     }
-   ]
+   ],
+   "options": {
+    "showTime": true,
+    "wrapLogMessage": true,
+    "sortOrder": "Descending"
+   }
   }
  ],
  "editable": true
