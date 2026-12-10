@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FitMentor IA · Ambientes</title>
+<style>
+  :root { --verde:#0E7C66; --oscuro:#073F35; --suave:#E3F2EE; --texto:#14201D; --gris:#5B6B66; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:#F3F6F5; color:var(--texto); }
+  header { background:linear-gradient(135deg,var(--verde),var(--oscuro)); color:#fff; padding:40px 24px 56px; }
+  header h1 { margin:0 0 6px; font-size:28px; } header p { margin:0; opacity:.85; }
+  main { max-width:880px; margin:-32px auto 40px; padding:0 16px; display:grid; gap:14px; }
+  .amb { background:#fff; border-radius:16px; padding:18px 20px; box-shadow:0 4px 18px rgba(7,63,53,.08); display:flex; gap:16px; align-items:center; }
+  .chip { font-size:11px; font-weight:800; letter-spacing:.6px; padding:4px 10px; border-radius:999px; background:var(--suave); color:var(--verde); }
+  .amb h2 { margin:0 0 4px; font-size:18px; } .amb p { margin:0; color:var(--gris); font-size:14px; }
+  .amb .info { flex:1; } .ver { font-family:ui-monospace,monospace; font-size:12px; color:var(--gris); margin-top:6px; }
+  a.btn { background:var(--verde); color:#fff; text-decoration:none; padding:10px 16px; border-radius:12px; font-weight:600; white-space:nowrap; }
+  footer { text-align:center; color:var(--gris); font-size:13px; padding-bottom:32px; }
+</style>
+</head>
+<body>
+<header><h1>FitMentor IA</h1><p>Ambientes publicados por el pipeline de liberación continua (GitHub Actions)</p></header>
+<main>
+  <div class="amb"><span class="chip">DEV</span><div class="info"><h2>Desarrollo</h2><p>Se despliega en cada cambio que pasa las pruebas.</p><div class="ver" id="v-desarrollo">consultando…</div></div><a class="btn" href="desarrollo/">Abrir</a></div>
+  <div class="amb"><span class="chip">QA</span><div class="info"><h2>Pruebas</h2><p>Pruebas de humo, integración y carga de la API.</p><div class="ver" id="v-pruebas">consultando…</div></div><a class="btn" href="pruebas/">Abrir</a></div>
+  <div class="amb"><span class="chip">PRE</span><div class="info"><h2>Preproducción</h2><p>Solo desde la rama main. Publica la imagen de la API y el APK.</p><div class="ver" id="v-preproduccion">consultando…</div></div><a class="btn" href="preproduccion/">Abrir</a></div>
+</main>
+<footer>Proyecto integrador IDGS10B · UTNA</footer>
+<script>
+for (const a of ['desarrollo','pruebas','preproduccion']) {
+  fetch(a + '/version.json?t=' + Date.now()).then(r => r.ok ? r.json() : Promise.reject())
+    .then(v => document.getElementById('v-' + a).textContent = `v${v.version} · commit ${v.commit} · ${new Date(v.desplegado).toLocaleString('es-MX')}`)
+    .catch(() => document.getElementById('v-' + a).textContent = 'Aún sin desplegar');
+}
+</script>
+</body>
+</html>
