@@ -2,7 +2,7 @@
 # Despliega la versión web de FitMentor IA en un ambiente de GitHub Pages.
 #   scripts/desplegar-web.sh <desarrollo|pruebas|preproduccion>
 # Cada ambiente vive en su propia carpeta de la rama gh-pages:
-#   https://<usuario>.github.io/fitmentor-ia/<ambiente>/
+#   https://<usuario>.github.io/Fitmentor-AI/<ambiente>/
 set -euo pipefail
 
 AMBIENTE="${1:?Uso: desplegar-web.sh <desarrollo|pruebas|preproduccion>}"
