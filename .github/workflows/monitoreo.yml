@@ -1,0 +1,55 @@
+# Monitoreo sintético de disponibilidad de los ambientes publicados.
+# Cada 30 minutos consulta los tres ambientes, mide el tiempo de respuesta y:
+#  - deja el resultado en el resumen de la ejecución (historial en la pestaña Actions);
+#  - si un ambiente no responde, abre un issue "Alarma" (GitHub notifica por correo);
+#  - cuando vuelve a responder, cierra el issue automáticamente.
+name: Monitoreo de disponibilidad
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  sondas:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Sondear ambientes
+        id: sondas
+        run: |
+          BASE=https://raidco.github.io/fitmentor-ia
+          CAIDOS=""
+          echo "### Disponibilidad $(date -u '+%Y-%m-%d %H:%M UTC')" >> $GITHUB_STEP_SUMMARY
+          echo "| Ambiente | HTTP | Tiempo (s) | Versión | Estado |" >> $GITHUB_STEP_SUMMARY
+          echo "|---|---|---|---|---|" >> $GITHUB_STEP_SUMMARY
+          for AMB in desarrollo pruebas preproduccion; do
+            R=$(curl -s -o /dev/null -w '%{http_code} %{time_total}' --max-time 15 "$BASE/$AMB/" || echo "000 15")
+            COD=${R% *}; T=${R#* }
+            VER=$(curl -s --max-time 10 "$BASE/$AMB/version.json" | jq -r '"v\(.version) (\(.commit))"' 2>/dev/null || echo "-")
+            if [ "$COD" = 200 ]; then EST="✅ disponible"; else EST="❌ caído"; CAIDOS="$CAIDOS $AMB"; fi
+            echo "| $AMB | $COD | $T | $VER | $EST |" >> $GITHUB_STEP_SUMMARY
+            echo "::notice title=$AMB::HTTP $COD en ${T}s"
+          done
+          echo "caidos=$CAIDOS" >> $GITHUB_OUTPUT
+
+      - name: Alarma — abrir issue si hay ambientes caídos
+        if: steps.sondas.outputs.caidos != ''
+        env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+        run: |
+          gh label create alarma --color B60205 --description "Alarma del monitoreo" 2>/dev/null || true
+          ABIERTO=$(gh issue list --label alarma --state open --json number -q '.[0].number')
+          CUERPO="Ambientes sin respuesta:${{ steps.sondas.outputs.caidos }}. Ejecución: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          if [ -z "$ABIERTO" ]; then gh issue create --title "Alarma: ambiente no disponible" --label alarma --body "$CUERPO"; else gh issue comment "$ABIERTO" --body "$CUERPO"; fi
+          exit 1
+
+      - name: Cerrar alarma si todo responde
+        if: steps.sondas.outputs.caidos == ''
+        env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+        run: |
+          for N in $(gh issue list --label alarma --state open --json number -q '.[].number'); do
+            gh issue close "$N" --comment "Resuelta: todos los ambientes responden (ejecución ${{ github.run_id }})."
+          done

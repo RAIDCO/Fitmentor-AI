@@ -1,0 +1,211 @@
+# Pipeline de integración y liberación continua de FitMentor IA.
+#
+#   pruebas ─► compilar ─► desarrollo ─► pruebas (humo + integración + carga) ─► preproducción ─► APK
+#
+# - Cualquier push o pull request ejecuta las pruebas y la compilación (CI).
+# - develop y main despliegan automáticamente a desarrollo y pruebas (CD).
+# - Solo main despliega a preproducción, publica la imagen de la API y compila el APK.
+name: CI/CD FitMentor IA
+
+on:
+  push:
+    branches: [main, develop]
+    paths-ignore: ["docs/**", "**.md"]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: write
+  deployments: write
+
+concurrency:
+  group: cicd-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: 22
+  URL_PAGES: https://raidco.github.io/fitmentor-ia
+
+jobs:
+  pruebas:
+    name: Pruebas unitarias e integración
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            api/package-lock.json
+      - name: Instalar dependencias de la app
+        run: npm ci
+      - name: Pruebas de la app (reglas de negocio HU01-HU10)
+        run: node --no-warnings --test --test-reporter=spec --test-reporter=junit --test-reporter-destination=stdout --test-reporter-destination=resultados-app.xml tests/*.test.mjs
+      - name: Instalar dependencias de la API
+        working-directory: api
+        run: npm ci
+      - name: Pruebas de integración de la API
+        working-directory: api
+        env: { NODE_ENV: test }
+        run: node --no-warnings --test --test-reporter=spec --test-reporter=junit --test-reporter-destination=stdout --test-reporter-destination=../resultados-api.xml tests/*.test.js
+      - name: Guardar resultados de pruebas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: resultados-pruebas
+          path: resultados-*.xml
+
+  compilar:
+    name: Compilación (Android, web y API)
+    needs: pruebas
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: npm }
+      - run: npm ci
+      - name: Paquete JavaScript de Android (Metro)
+        run: npx expo export --platform android --output-dir dist-android
+      - name: Versión web
+        run: npx expo export --platform web --output-dir dist-web
+      - name: Imagen Docker de la API
+        run: docker build -f api/Dockerfile -t fitmentor-api:${{ github.sha }} .
+      - name: Resumen
+        run: |
+          echo "### Compilación" >> $GITHUB_STEP_SUMMARY
+          echo "- Paquete Android: $(du -sh dist-android | cut -f1)" >> $GITHUB_STEP_SUMMARY
+          echo "- Web: $(du -sh dist-web | cut -f1)" >> $GITHUB_STEP_SUMMARY
+          echo "- Imagen API: $(docker image inspect fitmentor-api:${{ github.sha }} --format '{{.Size}}' | numfmt --to=iec)" >> $GITHUB_STEP_SUMMARY
+
+  desarrollo:
+    name: Desplegar a desarrollo
+    needs: compilar
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment:
+      name: desarrollo
+      url: ${{ env.URL_PAGES }}/desarrollo/
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: npm }
+      - run: npm ci
+      - name: Desplegar
+        run: scripts/desplegar-web.sh desarrollo
+      - name: Prueba de humo
+        run: scripts/prueba-humo.sh "$URL_PAGES/desarrollo/" "$(git rev-parse --short HEAD)"
+
+  ambiente-pruebas:
+    name: Desplegar a pruebas (humo, integración y carga)
+    needs: desarrollo
+    runs-on: ubuntu-latest
+    environment:
+      name: pruebas
+      url: ${{ env.URL_PAGES }}/pruebas/
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: npm }
+      - run: npm ci
+      - name: Desplegar la web
+        run: scripts/desplegar-web.sh pruebas
+      - name: Prueba de humo de la web
+        run: scripts/prueba-humo.sh "$URL_PAGES/pruebas/" "$(git rev-parse --short HEAD)"
+      - name: Levantar la API con su monitoreo (Docker Compose)
+        run: |
+          docker compose up -d --build api prometheus loki jaeger
+          for i in $(seq 1 30); do curl -fs http://localhost:3000/salud && break; sleep 2; done
+      - name: Prueba de carga corta (k6) con los umbrales del SLO
+        run: |
+          mkdir -p pruebas-carga/resultados && chmod 777 pruebas-carga/resultados
+          docker compose --profile carga run --rm -e CORTA=1 k6 | tee resumen-k6.txt
+      - name: Métricas observadas en Prometheus
+        if: always()
+        run: |
+          q() { curl -s --data-urlencode "query=$1" http://localhost:9090/api/v1/query | jq -r '.data.result[0].value[1] // "sin dato"'; }
+          {
+            echo "### Ambiente de pruebas"
+            echo '```'; sed -n '/Resumen de la prueba/,$p' resumen-k6.txt; echo '```'
+            echo "| Métrica | Valor |"; echo "|---|---|"
+            echo "| Peticiones atendidas | $(q 'sum(http_requests_total{job="fitmentor-api"})') |"
+            echo "| Memoria residente (bytes) | $(q 'process_resident_memory_bytes{job="fitmentor-api"}') |"
+            echo "| CPU total usada (s) | $(q 'process_cpu_seconds_total{job="fitmentor-api"}') |"
+          } >> $GITHUB_STEP_SUMMARY
+      - name: Logs de la API
+        if: always()
+        run: docker compose logs api --tail 50
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: resultados-carga
+          path: pruebas-carga/resultados/
+      - name: Detener contenedores
+        if: always()
+        run: docker compose down -v
+
+  preproduccion:
+    name: Desplegar a preproducción
+    needs: ambiente-pruebas
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: preproduccion
+      url: ${{ env.URL_PAGES }}/preproduccion/
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: npm }
+      - run: npm ci
+      - name: Desplegar la web
+        run: scripts/desplegar-web.sh preproduccion
+      - name: Prueba de humo
+        run: scripts/prueba-humo.sh "$URL_PAGES/preproduccion/" "$(git rev-parse --short HEAD)"
+      - name: Publicar la imagen de la API (GitHub Container Registry)
+        run: |
+          IMAGEN=ghcr.io/$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')/fitmentor-api
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker build -f api/Dockerfile -t $IMAGEN:${{ github.sha }} -t $IMAGEN:preproduccion .
+          docker push $IMAGEN:${{ github.sha }}
+          docker push $IMAGEN:preproduccion
+          echo "Imagen publicada: \`$IMAGEN:preproduccion\`" >> $GITHUB_STEP_SUMMARY
+
+  apk:
+    name: Compilar APK de Android
+    needs: preproduccion
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci
+      - name: Llave de firma de depuración
+        run: keytool -genkeypair -v -keystore android/app/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+      - name: Compilar APK (release)
+        working-directory: android
+        env: { NODE_ENV: production }
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,x86_64
+      - name: Renombrar
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "VERSION=$VERSION" >> $GITHUB_ENV
+          cp android/app/build/outputs/apk/release/app-release.apk FitMentor_IA_v${VERSION}_build${{ github.run_number }}.apk
+          ls -lh *.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk-fitmentor-ia
+          path: FitMentor_IA_*.apk
+      - name: Publicar versión preliminar (GitHub Releases)
+        env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+        run: |
+          gh release create "v${VERSION}-build${{ github.run_number }}" FitMentor_IA_*.apk \
+            --prerelease --target "${{ github.sha }}" \
+            --title "FitMentor IA v${VERSION} (build ${{ github.run_number }})" \
+            --notes "APK generado automáticamente por el pipeline desde el commit ${{ github.sha }}. Ambiente: preproducción."
