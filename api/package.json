@@ -1,0 +1,31 @@
+{
+  "name": "fitmentor-api",
+  "version": "1.2.1",
+  "description": "API de FitMentor IA: asesor virtual, rutinas y calculadoras, instrumentada con métricas, logs y trazas.",
+  "type": "module",
+  "private": true,
+  "main": "src/servidor.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node --import ./src/instrumentacion.js src/servidor.js",
+    "dev": "node --watch src/servidor.js",
+    "test": "node --no-warnings --test --test-reporter=spec tests/*.test.js"
+  },
+  "dependencies": {
+    "@opentelemetry/api": "^1.10.0",
+    "@opentelemetry/exporter-trace-otlp-http": "^0.302.0",
+    "@opentelemetry/instrumentation": "^0.302.0",
+    "@opentelemetry/instrumentation-express": "^0.74.1",
+    "@opentelemetry/instrumentation-http": "^0.302.0",
+    "@opentelemetry/instrumentation-pino": "^0.72.1",
+    "@opentelemetry/resources": "^3.1.2",
+    "@opentelemetry/sdk-node": "^0.302.0",
+    "@opentelemetry/semantic-conventions": "^1.45.0",
+    "express": "^4.22.3",
+    "pino": "^10.4.0",
+    "pino-loki": "^3.0.0",
+    "prom-client": "^15.1.3"
+  }
+}
