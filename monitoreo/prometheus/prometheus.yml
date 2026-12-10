@@ -1,0 +1,51 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+  external_labels:
+    proyecto: fitmentor-ia
+
+rule_files:
+  - /etc/prometheus/reglas/*.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+scrape_configs:
+  # Métricas de la API: CPU, memoria, tráfico, tiempo de respuesta, métricas de negocio.
+  - job_name: fitmentor-api
+    static_configs:
+      - targets: ["api:3000"]
+        labels: { ambiente: pruebas }
+
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # Disponibilidad (sondas sintéticas) de la API y de los ambientes web publicados.
+  - job_name: disponibilidad
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    scrape_interval: 15s
+    static_configs:
+      - targets:
+          - http://api:3000/salud
+        labels: { servicio: api, ambiente: pruebas }
+      - targets:
+          - https://raidco.github.io/fitmentor-ia/desarrollo/
+        labels: { servicio: web, ambiente: desarrollo }
+      - targets:
+          - https://raidco.github.io/fitmentor-ia/pruebas/
+        labels: { servicio: web, ambiente: pruebas }
+      - targets:
+          - https://raidco.github.io/fitmentor-ia/preproduccion/
+        labels: { servicio: web, ambiente: preproduccion }
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox:9115

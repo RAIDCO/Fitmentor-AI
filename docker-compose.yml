@@ -1,0 +1,100 @@
+# Ambiente de pruebas local con monitoreo completo de FitMentor IA.
+#   docker compose up -d --build
+# API: http://localhost:3000   Grafana: http://localhost:3001   Prometheus: http://localhost:9090
+# Alertmanager: http://localhost:9093   Jaeger (trazas): http://localhost:16686
+name: fitmentor
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    image: fitmentor-api:local
+    environment:
+      AMBIENTE: pruebas
+      APP_VERSION: 1.2.1
+      LOKI_URL: http://loki:3100
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+      OTEL_SERVICE_NAME: fitmentor-api
+      CAOS_HABILITADO: "true"
+    ports: ["3000:3000"]
+    depends_on: [loki, jaeger]
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=15d
+      - --web.enable-remote-write-receiver
+      - --web.enable-lifecycle
+    volumes:
+      - ./monitoreo/prometheus:/etc/prometheus:ro
+      - prometheus-datos:/prometheus
+    ports: ["9090:9090"]
+    restart: unless-stopped
+
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    command: [--config.file=/etc/alertmanager/alertmanager.yml]
+    volumes:
+      - ./monitoreo/alertmanager:/etc/alertmanager:ro
+    ports: ["9093:9093"]
+    restart: unless-stopped
+
+  blackbox:
+    image: prom/blackbox-exporter:v0.27.0
+    command: [--config.file=/etc/blackbox/blackbox.yml]
+    volumes:
+      - ./monitoreo/blackbox:/etc/blackbox:ro
+    ports: ["9115:9115"]
+    restart: unless-stopped
+
+  loki:
+    image: grafana/loki:3.5.3
+    command: [-config.file=/etc/loki/loki.yml]
+    volumes:
+      - ./monitoreo/loki:/etc/loki:ro
+      - loki-datos:/loki
+    ports: ["3100:3100"]
+    restart: unless-stopped
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.72.0
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports: ["16686:16686", "4318:4318"]
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:12.1.1
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/fitmentor.json
+      GF_USERS_DEFAULT_LANGUAGE: es-ES
+    volumes:
+      - ./monitoreo/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoreo/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["3001:3000"]
+    depends_on: [prometheus, loki, jaeger]
+    restart: unless-stopped
+
+  # Prueba de carga (solo se ejecuta bajo demanda: docker compose --profile carga run --rm k6).
+  k6:
+    image: grafana/k6:1.2.2
+    profiles: [carga]
+    command: [run, --out, experimental-prometheus-rw, /pruebas/carga.js]
+    environment:
+      API_URL: http://api:3000
+      K6_PROMETHEUS_RW_SERVER_URL: http://prometheus:9090/api/v1/write
+      K6_PROMETHEUS_RW_TREND_STATS: p(50),p(95),p(99),max
+    volumes:
+      - ./pruebas-carga:/pruebas:ro
+      - ./pruebas-carga/resultados:/resultados
+    depends_on: [api, prometheus]
+
+volumes:
+  prometheus-datos:
+  loki-datos:

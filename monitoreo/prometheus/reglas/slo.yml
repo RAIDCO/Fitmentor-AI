@@ -1,0 +1,78 @@
+# Reglas de registro (SLI) y alarmas (SLO) de FitMentor IA.
+groups:
+  - name: sli
+    interval: 15s
+    rules:
+      # SLI-1 Disponibilidad: proporción de peticiones sin error 5xx.
+      - record: sli:disponibilidad:ratio_5m
+        expr: |
+          1 - (
+            sum(rate(http_requests_total{job="fitmentor-api",codigo=~"5.."}[5m]))
+            / clamp_min(sum(rate(http_requests_total{job="fitmentor-api"}[5m])), 1e-9)
+          )
+      # SLI-2 Latencia: proporción de respuestas del asesor en menos de 300 ms.
+      - record: sli:latencia_asesor_300ms:ratio_5m
+        expr: |
+          sum(rate(http_request_duration_seconds_bucket{job="fitmentor-api",ruta="/v1/asesor/mensaje",le="0.3"}[5m]))
+          / clamp_min(sum(rate(http_request_duration_seconds_count{job="fitmentor-api",ruta="/v1/asesor/mensaje"}[5m])), 1e-9)
+      # Percentil 95 del tiempo de respuesta por ruta.
+      - record: ruta:latencia_p95:5m
+        expr: histogram_quantile(0.95, sum by (le, ruta) (rate(http_request_duration_seconds_bucket{job="fitmentor-api"}[5m])))
+      # SLI-3 Tasa de errores del servidor.
+      - record: sli:tasa_errores:ratio_5m
+        expr: |
+          sum(rate(http_requests_total{job="fitmentor-api",codigo=~"5.."}[5m]))
+          / clamp_min(sum(rate(http_requests_total{job="fitmentor-api"}[5m])), 1e-9)
+      # Consumo del presupuesto de errores (SLO 99.5 %): 1 = se consume al ritmo exacto permitido.
+      - record: slo:tasa_consumo_presupuesto:5m
+        expr: sli:tasa_errores:ratio_5m / 0.005
+
+  - name: alarmas
+    rules:
+      - alert: APICaida
+        expr: up{job="fitmentor-api"} == 0 or probe_success{servicio="api"} == 0
+        for: 30s
+        labels: { severity: critica }
+        annotations:
+          summary: "La API de FitMentor no responde"
+          description: "Prometheus no puede leer la API o la sonda /salud falla desde hace más de 30 s."
+
+      - alert: AmbienteWebNoDisponible
+        expr: probe_success{servicio="web"} == 0
+        for: 2m
+        labels: { severity: critica }
+        annotations:
+          summary: "El ambiente web {{ $labels.ambiente }} no está disponible"
+          description: "La sonda HTTP a {{ $labels.instance }} falla desde hace 2 minutos."
+
+      - alert: TasaErroresAlta
+        expr: sli:tasa_errores:ratio_5m > 0.05 and sum(rate(http_requests_total{job="fitmentor-api"}[5m])) > 0.1
+        for: 1m
+        labels: { severity: critica }
+        annotations:
+          summary: "Más del 5 % de las peticiones terminan en error 5xx"
+          description: "Tasa de errores actual: {{ $value | humanizePercentage }}. Se está agotando el presupuesto de errores."
+
+      - alert: LatenciaAsesorAlta
+        expr: ruta:latencia_p95:5m{ruta="/v1/asesor/mensaje"} > 0.3
+        for: 1m
+        labels: { severity: advertencia }
+        annotations:
+          summary: "El p95 del asesor supera 300 ms"
+          description: "p95 actual: {{ $value | humanizeDuration }} (SLO: 300 ms; SLA: 10 s)."
+
+      - alert: MemoriaAlta
+        expr: process_resident_memory_bytes{job="fitmentor-api"} > 300 * 1024 * 1024
+        for: 2m
+        labels: { severity: advertencia }
+        annotations:
+          summary: "La API usa más de 300 MB de memoria"
+          description: "Memoria residente: {{ $value | humanize1024 }}B."
+
+      - alert: CPUAlta
+        expr: rate(process_cpu_seconds_total{job="fitmentor-api"}[1m]) > 0.8
+        for: 2m
+        labels: { severity: advertencia }
+        annotations:
+          summary: "La API usa más del 80 % de un núcleo de CPU"
+          description: "Uso de CPU: {{ $value | humanizePercentage }}."

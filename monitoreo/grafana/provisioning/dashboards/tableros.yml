@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: fitmentor
+    folder: FitMentor IA
+    type: file
+    options:
+      path: /var/lib/grafana/dashboards

@@ -1,0 +1,14 @@
+# Las alarmas se agrupan y se envían al receptor de la API, que las escribe en los logs
+# centralizados (Loki). En producción se agregaría un correo o Slack en "receivers".
+route:
+  receiver: registro-api
+  group_by: [alertname]
+  group_wait: 10s
+  group_interval: 30s
+  repeat_interval: 1h
+
+receivers:
+  - name: registro-api
+    webhook_configs:
+      - url: http://api:3000/admin/alertas
+        send_resolved: true
