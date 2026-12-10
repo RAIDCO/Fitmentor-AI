@@ -7,6 +7,7 @@ COPY api/package.json api/package-lock.json ./
 RUN npm ci --omit=dev
 
 FROM node:22-alpine
+LABEL org.opencontainers.image.source=https://github.com/RAIDCO/Fitmentor-AI
 ENV NODE_ENV=production PUERTO=3000
 WORKDIR /app
 COPY --from=dependencias /app/api/node_modules ./api/node_modules

@@ -33,8 +33,8 @@ jobs:
     name: Pruebas unitarias e integración
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -54,7 +54,7 @@ jobs:
         run: node --no-warnings --test --test-reporter=spec --test-reporter=junit --test-reporter-destination=stdout --test-reporter-destination=../resultados-api.xml tests/*.test.js
       - name: Guardar resultados de pruebas
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: resultados-pruebas
           path: resultados-*.xml
@@ -64,8 +64,8 @@ jobs:
     needs: pruebas
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with: { node-version: "${{ env.NODE_VERSION }}", cache: npm }
       - run: npm ci
       - name: Paquete JavaScript de Android (Metro)
@@ -90,8 +90,8 @@ jobs:
       name: desarrollo
       url: ${{ env.URL_PAGES }}/desarrollo/
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with: { node-version: "${{ env.NODE_VERSION }}", cache: npm }
       - run: npm ci
       - name: Desplegar
@@ -107,8 +107,8 @@ jobs:
       name: pruebas
       url: ${{ env.URL_PAGES }}/pruebas/
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with: { node-version: "${{ env.NODE_VERSION }}", cache: npm }
       - run: npm ci
       - name: Desplegar la web
@@ -138,7 +138,7 @@ jobs:
       - name: Logs de la API
         if: always()
         run: docker compose logs api --tail 50
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: always()
         with:
           name: resultados-carga
@@ -156,8 +156,8 @@ jobs:
       name: preproduccion
       url: ${{ env.URL_PAGES }}/preproduccion/
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with: { node-version: "${{ env.NODE_VERSION }}", cache: npm }
       - run: npm ci
       - name: Desplegar la web
@@ -167,11 +167,20 @@ jobs:
       - name: Publicar la imagen de la API (GitHub Container Registry)
         run: |
           IMAGEN=ghcr.io/$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')/fitmentor-api
-          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-          docker build -f api/Dockerfile -t $IMAGEN:${{ github.sha }} -t $IMAGEN:preproduccion .
-          docker push $IMAGEN:${{ github.sha }}
-          docker push $IMAGEN:preproduccion
-          echo "Imagen publicada: \`$IMAGEN:preproduccion\`" >> $GITHUB_STEP_SUMMARY
+          publicar() {
+            echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin &&
+            docker build -f api/Dockerfile \
+              --label org.opencontainers.image.source=https://github.com/${{ github.repository }} \
+              --label org.opencontainers.image.description="API de FitMentor IA" \
+              -t $IMAGEN:${{ github.sha }} -t $IMAGEN:preproduccion . &&
+            docker push $IMAGEN:${{ github.sha }} && docker push $IMAGEN:preproduccion
+          }
+          if publicar > publicar.log 2>&1; then
+            echo "Imagen publicada: \`$IMAGEN:preproduccion\`" >> $GITHUB_STEP_SUMMARY
+          else
+            { echo "### Error al publicar la imagen"; echo '```'; tail -20 publicar.log; echo '```'; } >> $GITHUB_STEP_SUMMARY
+            tail -20 publicar.log; exit 1
+          fi
 
   apk:
     name: Compilar APK de Android
@@ -179,12 +188,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with: { node-version: "${{ env.NODE_VERSION }}", cache: npm }
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 17 }
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
       - run: npm ci
       - name: Llave de firma de depuración
         run: keytool -genkeypair -v -keystore android/app/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
@@ -198,7 +207,7 @@ jobs:
           echo "VERSION=$VERSION" >> $GITHUB_ENV
           cp android/app/build/outputs/apk/release/app-release.apk FitMentor_IA_v${VERSION}_build${{ github.run_number }}.apk
           ls -lh *.apk
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: apk-fitmentor-ia
           path: FitMentor_IA_*.apk
