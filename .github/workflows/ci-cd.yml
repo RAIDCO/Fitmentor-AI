@@ -86,6 +86,10 @@ jobs:
     needs: compilar
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    # Los tres ambientes publican en la misma rama gh-pages: se despliega de uno en uno.
+    concurrency:
+      group: despliegue-gh-pages
+      cancel-in-progress: false
     environment:
       name: desarrollo
       url: ${{ env.URL_PAGES }}/desarrollo/
@@ -103,6 +107,10 @@ jobs:
     name: Desplegar a pruebas (humo, integración y carga)
     needs: desarrollo
     runs-on: ubuntu-latest
+    # Los tres ambientes publican en la misma rama gh-pages: se despliega de uno en uno.
+    concurrency:
+      group: despliegue-gh-pages
+      cancel-in-progress: false
     environment:
       name: pruebas
       url: ${{ env.URL_PAGES }}/pruebas/
@@ -152,6 +160,10 @@ jobs:
     needs: ambiente-pruebas
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    # Los tres ambientes publican en la misma rama gh-pages: se despliega de uno en uno.
+    concurrency:
+      group: despliegue-gh-pages
+      cancel-in-progress: false
     environment:
       name: preproduccion
       url: ${{ env.URL_PAGES }}/preproduccion/

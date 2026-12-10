@@ -47,7 +47,14 @@ if git -C "$TRABAJO" diff --cached --quiet; then
 else
   git -C "$TRABAJO" -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
     commit -q -m "Despliegue $AMBIENTE: v$VERSION ($COMMIT)"
-  git -C "$TRABAJO" push -q origin gh-pages
+  # Si otro despliegue publicó antes, se integra su cambio y se reintenta.
+  for intento in 1 2 3 4 5; do
+    git -C "$TRABAJO" push -q origin gh-pages && break
+    echo "La rama gh-pages cambió; reintentando ($intento/5)..."
+    sleep $((intento * 3))
+    git -C "$TRABAJO" pull -q --rebase -X theirs origin gh-pages
+    [ "$intento" = 5 ] && { echo "No se pudo publicar en gh-pages" >&2; exit 1; }
+  done
 fi
 git worktree remove --force "$TRABAJO"
 echo "==> Listo: https://${GITHUB_REPOSITORY_OWNER:-raidco}.github.io/$REPO_NOMBRE/$AMBIENTE/" 
