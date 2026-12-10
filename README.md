@@ -3,16 +3,16 @@
 App móvil (React Native + Expo) con asesor virtual para clientes de gimnasios y negocios de bienestar.
 Proyecto integrador IDGS10B · UTNA.
 
-[![CI/CD FitMentor IA](https://github.com/RAIDCO/fitmentor-ia/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/RAIDCO/fitmentor-ia/actions/workflows/ci-cd.yml)
-[![Monitoreo de disponibilidad](https://github.com/RAIDCO/fitmentor-ia/actions/workflows/monitoreo.yml/badge.svg)](https://github.com/RAIDCO/fitmentor-ia/actions/workflows/monitoreo.yml)
+[![CI/CD FitMentor IA](https://github.com/RAIDCO/Fitmentor-AI/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/RAIDCO/Fitmentor-AI/actions/workflows/ci-cd.yml)
+[![Monitoreo de disponibilidad](https://github.com/RAIDCO/Fitmentor-AI/actions/workflows/monitoreo.yml/badge.svg)](https://github.com/RAIDCO/Fitmentor-AI/actions/workflows/monitoreo.yml)
 
 | Ambiente | URL |
 |---|---|
-| Portal de ambientes | https://raidco.github.io/fitmentor-ia/ |
-| Desarrollo | https://raidco.github.io/fitmentor-ia/desarrollo/ |
-| Pruebas | https://raidco.github.io/fitmentor-ia/pruebas/ |
-| Preproducción | https://raidco.github.io/fitmentor-ia/preproduccion/ |
-| APK | [Releases](https://github.com/RAIDCO/fitmentor-ia/releases) |
+| Portal de ambientes | https://raidco.github.io/Fitmentor-AI/ |
+| Desarrollo | https://raidco.github.io/Fitmentor-AI/desarrollo/ |
+| Pruebas | https://raidco.github.io/Fitmentor-AI/pruebas/ |
+| Preproducción | https://raidco.github.io/Fitmentor-AI/preproduccion/ |
+| APK | [Releases](https://github.com/RAIDCO/Fitmentor-AI/releases) |
 
 ## Funcionalidad
 

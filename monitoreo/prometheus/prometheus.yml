@@ -34,13 +34,13 @@ scrape_configs:
           - http://api:3000/salud
         labels: { servicio: api, ambiente: pruebas }
       - targets:
-          - https://raidco.github.io/fitmentor-ia/desarrollo/
+          - https://raidco.github.io/Fitmentor-AI/desarrollo/
         labels: { servicio: web, ambiente: desarrollo }
       - targets:
-          - https://raidco.github.io/fitmentor-ia/pruebas/
+          - https://raidco.github.io/Fitmentor-AI/pruebas/
         labels: { servicio: web, ambiente: pruebas }
       - targets:
-          - https://raidco.github.io/fitmentor-ia/preproduccion/
+          - https://raidco.github.io/Fitmentor-AI/preproduccion/
         labels: { servicio: web, ambiente: preproduccion }
     relabel_configs:
       - source_labels: [__address__]

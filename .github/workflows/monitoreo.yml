@@ -21,7 +21,7 @@ jobs:
       - name: Sondear ambientes
         id: sondas
         run: |
-          BASE=https://raidco.github.io/fitmentor-ia
+          BASE=https://raidco.github.io/Fitmentor-AI
           CAIDOS=""
           echo "### Disponibilidad $(date -u '+%Y-%m-%d %H:%M UTC')" >> $GITHUB_STEP_SUMMARY
           echo "| Ambiente | HTTP | Tiempo (s) | Versión | Estado |" >> $GITHUB_STEP_SUMMARY

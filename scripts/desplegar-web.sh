@@ -8,7 +8,7 @@ set -euo pipefail
 AMBIENTE="${1:?Uso: desplegar-web.sh <desarrollo|pruebas|preproduccion>}"
 case "$AMBIENTE" in desarrollo|pruebas|preproduccion) ;; *) echo "Ambiente no válido: $AMBIENTE" >&2; exit 1 ;; esac
 
-REPO_NOMBRE="${REPO_NOMBRE:-fitmentor-ia}"
+REPO_NOMBRE="${REPO_NOMBRE:-Fitmentor-AI}"
 SALIDA="dist-$AMBIENTE"
 VERSION="$(node -p "require('./package.json').version")"
 COMMIT="$(git rev-parse --short HEAD)"
@@ -50,4 +50,4 @@ else
   git -C "$TRABAJO" push -q origin gh-pages
 fi
 git worktree remove --force "$TRABAJO"
-echo "==> Listo: https://${GITHUB_REPOSITORY_OWNER:-raidco}.github.io/$REPO_NOMBRE/$AMBIENTE/" | tr '[:upper:]' '[:lower:]'
+echo "==> Listo: https://${GITHUB_REPOSITORY_OWNER:-raidco}.github.io/$REPO_NOMBRE/$AMBIENTE/" 
